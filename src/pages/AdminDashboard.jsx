@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Button from '../components/Button';
 import { adminApi } from '../services/adminApi';
 import { adminApiMock } from '../services/adminApiMock';
+import { AuthService } from '../services/AuthService';
 import NecessidadesFilters from '../components/admin/NecessidadesFilters';
 import NecessidadesTable from '../components/admin/NecessidadesTable';
 import useAdminNecessidades from '../hooks/useAdminNecessidades';
@@ -52,6 +53,13 @@ export default function AdminDashboard() {
 
   // Verificar se já há uma sessão de admin ao carregar a página
   useEffect(() => {
+    // Adicionar usuários de teste se necessário
+    try {
+      AuthService.addTestUsers();
+    } catch (error) {
+      console.warn('Erro ao adicionar usuários de teste:', error);
+    }
+
     const wasAuthenticated = sessionStorage.getItem('admin_authenticated');
     if (wasAuthenticated === 'true') {
       console.log('✅ Usuário já autenticado via sessão');
@@ -147,12 +155,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Debug info - remove this in production */}
-      {import.meta.env.DEV && (
-        <div className="fixed top-0 right-0 bg-yellow-200 p-2 text-xs z-50">
-          Auth: {isAuthenticated ? 'TRUE' : 'FALSE'} | Modal: {showAdminLogin ? 'OPEN' : 'CLOSED'}
-        </div>
-      )}
+
       
       {/* Conteúdo principal - só mostra se autenticado */}
       {isAuthenticated ? (

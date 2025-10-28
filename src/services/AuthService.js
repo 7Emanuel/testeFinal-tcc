@@ -26,6 +26,26 @@ export const AuthService = {
       verificationStatus: 'approved', // Usuário já aprovado para teste
       isVerified: true,
       createdAt: new Date().toISOString()
+    },
+    {
+      id: 3,
+      nome: 'Carlos Oliveira',
+      email: 'carlos@email.com',
+      telefone: '(11) 77777-7777',
+      senha: '123456',
+      verificationStatus: 'pending', // Aguardando validação
+      isVerified: false,
+      createdAt: new Date().toISOString()
+    },
+    {
+      id: 4,
+      nome: 'Ana Costa',
+      email: 'ana@email.com',
+      telefone: '(11) 66666-6666',
+      senha: '123456',
+      verificationStatus: 'pending', // Aguardando validação
+      isVerified: false,
+      createdAt: new Date().toISOString()
     }
   ],
 
@@ -54,6 +74,15 @@ export const AuthService = {
     };
 
     this.mockUsers.push(newUser);
+    
+    // Adicionar ao adminApiMock também para aparecer no painel
+    try {
+      import('./adminApiMock.js').then(({ addNewBeneficiary }) => {
+        addNewBeneficiary(newUser);
+      });
+    } catch (error) {
+      console.warn('Erro ao adicionar ao adminApiMock:', error);
+    }
     
     // Salvar usuário logado (sem a senha)
     const userToSave = { ...newUser };
@@ -227,5 +256,52 @@ export const AuthService = {
       verificationStatus: user.verificationStatus,
       isVerified: user.isVerified
     }));
+  },
+
+  // Adicionar usuários de teste para demonstração
+  addTestUsers() {
+    const testUsers = [
+      {
+        id: Date.now() + 1,
+        nome: 'Pedro Santos',
+        email: 'pedro.teste@email.com',
+        telefone: '(11) 91111-1111',
+        senha: '123456',
+        verificationStatus: 'pending',
+        isVerified: false,
+        createdAt: new Date().toISOString()
+      },
+      {
+        id: Date.now() + 2,
+        nome: 'Ana Silva',
+        email: 'ana.teste@email.com',
+        telefone: '(11) 92222-2222',
+        senha: '123456',
+        verificationStatus: 'pending',
+        isVerified: false,
+        createdAt: new Date().toISOString()
+      },
+      {
+        id: Date.now() + 3,
+        nome: 'Carlos Lima',
+        email: 'carlos.teste@email.com',
+        telefone: '(11) 93333-3333',
+        senha: '123456',
+        verificationStatus: 'pending',
+        isVerified: false,
+        createdAt: new Date().toISOString()
+      }
+    ];
+
+    // Adicionar apenas se não existirem
+    testUsers.forEach(testUser => {
+      const exists = this.mockUsers.find(u => u.email === testUser.email);
+      if (!exists) {
+        this.mockUsers.push(testUser);
+        console.log(`🧪 Usuário de teste adicionado: ${testUser.nome} (${testUser.email})`);
+      }
+    });
+
+    return testUsers;
   }
 };
