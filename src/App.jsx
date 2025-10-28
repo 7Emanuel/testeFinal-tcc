@@ -32,7 +32,7 @@ function App() {
       <Routes>
         {/* Rotas já existentes */}
         <Route path="/" element={<Home />} />
-        <Route path="/admin" element={<AdminDashboardVercel />} />
+        <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/admin/debug" element={<AdminDebug />} />
         <Route path="/admin/debug-vercel" element={<AdminDebugVercel />} />
         <Route path="/doar" element={<DonorHub />} />

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../components/Button';
 import { adminApi } from '../services/adminApi';
+import { adminApiMock } from '../services/adminApiMock';
 import NecessidadesFilters from '../components/admin/NecessidadesFilters';
 import NecessidadesTable from '../components/admin/NecessidadesTable';
 import useAdminNecessidades from '../hooks/useAdminNecessidades';
@@ -40,8 +41,9 @@ export default function AdminDashboard() {
   const navigate = useNavigate();
   const [tab, setTab] = useState('beneficiaries');
   const [audit, setAudit] = useState({ loading: false, ok: true, violations: [], counts: { pendenciasValidacao: 0, coletasEntregas: 0, necessidades: 0 } });
-  const [showAdminLogin, setShowAdminLogin] = useState(false); // Mudado para false
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [detailItem, setDetailItem] = useState(null);
   const [rejectItem, setRejectItem] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -50,16 +52,16 @@ export default function AdminDashboard() {
 
   // Verificar se já há uma sessão de admin ao carregar a página
   useEffect(() => {
-    const checkExistingSession = async () => {
-      console.log('🔍 Verificando sessão...');
-      console.log('🌐 Hostname atual:', window.location.hostname);
-      console.log('📍 Ambiente:', import.meta.env.MODE);
-      // Por enquanto, sempre mostrar login para evitar problemas de "Carregando..."
+    const wasAuthenticated = sessionStorage.getItem('admin_authenticated');
+    if (wasAuthenticated === 'true') {
+      console.log('✅ Usuário já autenticado via sessão');
+      setIsAuthenticated(true);
+      setAuthChecked(true);
+    } else {
+      console.log('🔒 Usuário não autenticado - mostrando modal');
       setShowAdminLogin(true);
-      setIsAuthenticated(false);
-    };
-    
-    checkExistingSession();
+      setAuthChecked(true);
+    }
   }, []);
 
   const beneficiaries = usePagedFetcher(
@@ -131,6 +133,18 @@ export default function AdminDashboard() {
   );
   // Removed requests tab; necessidades has its own handler in dedicated components
 
+  // Aguardar verificação de autenticação
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Verificando acesso...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Debug info - remove this in production */}
@@ -151,11 +165,18 @@ export default function AdminDashboard() {
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="secondary" size="sm" onClick={() => navigate('/')}>Home</Button>
-                <Button variant="primary" size="sm" onClick={() => {
-                  adminApi.logout().then(() => {
+                <Button variant="primary" size="sm" onClick={async () => {
+                  try {
+                    await adminApi.logout();
+                  } catch (error) {
+                    console.warn('⚠️ Logout via API falhou, usando mock');
+                    await adminApiMock.logout();
+                  } finally {
+                    // Limpar sessão
+                    sessionStorage.removeItem('admin_authenticated');
                     setIsAuthenticated(false);
                     setShowAdminLogin(true);
-                  });
+                  }
                 }}>Sair</Button>
               </div>
             </div>
@@ -272,32 +293,6 @@ export default function AdminDashboard() {
         ) : null}
       </main>
 
-      {/* Admin login modal - obrigatório para acesso */}
-      <AdminLoginModal
-        isOpen={showAdminLogin}
-        onClose={() => {
-          // Não permitir fechar sem autenticação - redirecionar para home
-          navigate('/');
-        }}
-        onSuccess={() => {
-          console.log('✅ onSuccess do modal chamado');
-          console.log('🔄 Definindo showAdminLogin = false');
-          setShowAdminLogin(false);
-          console.log('🔄 Definindo isAuthenticated = true');
-          setIsAuthenticated(true);
-          console.log('✅ Estado atualizado: isAuthenticated = true');
-          
-          // Force re-render by updating state in next tick
-          setTimeout(() => {
-            console.log('🔄 Trigger refetch dos dados...');
-            beneficiaries.setParams({ ...beneficiaries.params });
-            donations.setParams({ ...donations.params });
-            necessidades.fetchList();
-            console.log('✅ Refetch disparado');
-          }, 100);
-        }}
-      />
-
       {/* Detail modal */}
       <Modal
         isOpen={!!detailItem}
@@ -385,12 +380,40 @@ export default function AdminDashboard() {
       ) : (
         // Tela de login se não autenticado
         <div className="flex items-center justify-center min-h-screen">
+          <AdminLoginModal
+            isOpen={showAdminLogin}
+            onClose={() => {
+              // Não permitir fechar sem autenticação - redirecionar para home
+              navigate('/');
+            }}
+            onSuccess={() => {
+              console.log('✅ onSuccess do modal chamado');
+              
+              // Salvar sessão
+              sessionStorage.setItem('admin_authenticated', 'true');
+              
+              console.log('🔄 Definindo showAdminLogin = false');
+              setShowAdminLogin(false);
+              console.log('🔄 Definindo isAuthenticated = true');
+              setIsAuthenticated(true);
+              console.log('✅ Estado atualizado: isAuthenticated = true');
+              
+              // Force re-render by updating state in next tick
+              setTimeout(() => {
+                console.log('🔄 Trigger refetch dos dados...');
+                beneficiaries.setParams({ ...beneficiaries.params });
+                donations.setParams({ ...donations.params });
+                necessidades.fetchList();
+                console.log('✅ Refetch disparado');
+              }, 100);
+            }}
+          />
           <div className="text-center">
             <div className="w-16 h-16 bg-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
               <span className="text-white font-bold text-xl">A</span>
             </div>
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">Acesso Administrativo</h2>
-            <p className="text-gray-600">Digite sua senha para continuar</p>
+            <h2 className="text-xl font-semibold text-gray-900 mb-2">Painel Administrativo</h2>
+            <p className="text-gray-600">Acesso restrito</p>
           </div>
         </div>
       )}
