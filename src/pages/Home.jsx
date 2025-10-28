@@ -27,6 +27,10 @@ const Home = () => {
 
   const handleAdminLoginSuccess = () => {
     console.log('✅ Login admin bem-sucedido - redirecionando');
+    
+    // Definir que o usuário está autenticado
+    sessionStorage.setItem('admin_authenticated', 'true');
+    
     setShowAdminLogin(false);
     navigate('/admin');
   };

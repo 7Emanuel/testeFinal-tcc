@@ -37,6 +37,7 @@ const getApiBase = () => {
 };
 
 const API = getApiBase();
+console.log('🌍 API Base URL configurada:', API);
 
 async function json(res) {
   const text = await res.text();

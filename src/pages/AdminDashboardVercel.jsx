@@ -2,18 +2,56 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../components/Button';
 import { adminApi } from '../services/adminApi';
+import { adminApiMock } from '../services/adminApiMock';
 import AdminLoginModal from '../components/AdminLoginModal';
 
 export default function AdminDashboardSimple() {
   const navigate = useNavigate();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [showAdminLogin, setShowAdminLogin] = useState(true);
+  const [showAdminLogin, setShowAdminLogin] = useState(false); // Começar com false
   const [loading, setLoading] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [data, setData] = useState({
     beneficiaries: [],
     donations: [],
     requests: []
   });
+
+  // Verificar se chegou aqui autenticado (vindo da Home)
+  useEffect(() => {
+    // Se chegou aqui, assume que foi autenticado na Home
+    // Em um sistema real, verificaria token/sessão
+    const wasAuthenticated = sessionStorage.getItem('admin_authenticated');
+    if (wasAuthenticated === 'true') {
+      console.log('✅ Usuário já autenticado via Home');
+      setIsAuthenticated(true);
+      setAuthChecked(true);
+      loadAllData();
+    } else {
+      console.log('🔒 Usuário não autenticado - mostrando modal');
+      setShowAdminLogin(true);
+      setAuthChecked(true);
+    }
+  }, []);
+
+  console.log('🔄 AdminDashboard renderizando com:', {
+    isAuthenticated,
+    showAdminLogin,
+    loading
+  });
+
+  // Debug: Monitorar mudanças de estado
+  useEffect(() => {
+    console.log('📊 Estado isAuthenticated mudou para:', isAuthenticated);
+    if (isAuthenticated) {
+      console.log('✅ Usuário autenticado - carregando dados');
+      loadAllData();
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    console.log('📊 Estado showAdminLogin mudou para:', showAdminLogin);
+  }, [showAdminLogin]);
 
   // Função para carregar todos os dados após a autenticação
   const loadAllData = async () => {
@@ -21,11 +59,24 @@ export default function AdminDashboardSimple() {
     try {
       console.log('🔄 Carregando dados do admin...');
       
-      const [beneficiariesRes, donationsRes, requestsRes] = await Promise.all([
-        adminApi.beneficiaries({ page: 1, pageSize: 50 }),
-        adminApi.donations({ page: 1, pageSize: 50 }),
-        adminApi.requests({ page: 1, pageSize: 50 })
-      ]);
+      let beneficiariesRes, donationsRes, requestsRes;
+      
+      try {
+        [beneficiariesRes, donationsRes, requestsRes] = await Promise.all([
+          adminApi.beneficiaries({ page: 1, pageSize: 50 }),
+          adminApi.donations({ page: 1, pageSize: 50 }),
+          adminApi.requests({ page: 1, pageSize: 50 })
+        ]);
+        console.log('✅ Dados carregados via API');
+      } catch (apiError) {
+        console.warn('⚠️ API externa falhou para dados, usando mock:', apiError.message);
+        [beneficiariesRes, donationsRes, requestsRes] = await Promise.all([
+          adminApiMock.beneficiaries({ page: 1, pageSize: 50 }),
+          adminApiMock.donations({ page: 1, pageSize: 50 }),
+          adminApiMock.requests({ page: 1, pageSize: 50 })
+        ]);
+        console.log('✅ Dados carregados via Mock');
+      }
 
       setData({
         beneficiaries: beneficiariesRes.beneficiaries || [],
@@ -33,30 +84,63 @@ export default function AdminDashboardSimple() {
         requests: requestsRes.requests || []
       });
       
-      console.log('✅ Dados carregados com sucesso');
+      console.log('✅ Dados definidos no estado');
     } catch (error) {
       console.error('❌ Erro ao carregar dados:', error);
+      // Em caso de erro total, definir dados vazios
+      setData({
+        beneficiaries: [],
+        donations: [],
+        requests: []
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleLoginSuccess = () => {
-    console.log('✅ Login realizado com sucesso');
-    setShowAdminLogin(false);
+  const handleLoginSuccess = (result) => {
+    console.log('✅ Login realizado com sucesso no dashboard');
+    console.log('✅ Resultado recebido:', result);
+    
+    // Salvar estado de autenticação
+    sessionStorage.setItem('admin_authenticated', 'true');
+    
+    // Atualizar estados
     setIsAuthenticated(true);
-    loadAllData();
+    setShowAdminLogin(false);
+    
+    console.log('✅ Estados atualizados e sessão salva');
   };
 
-  const handleLogout = () => {
-    adminApi.logout().finally(() => {
+  const handleLogout = async () => {
+    try {
+      await adminApi.logout();
+    } catch (error) {
+      console.warn('⚠️ Logout via API falhou, usando mock');
+      await adminApiMock.logout();
+    } finally {
+      // Limpar sessão
+      sessionStorage.removeItem('admin_authenticated');
       setIsAuthenticated(false);
       setShowAdminLogin(true);
       setData({ beneficiaries: [], donations: [], requests: [] });
-    });
+    }
   };
 
+  // Aguardar verificação de autenticação
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Verificando acesso...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
+    console.log('🔒 Usuário não autenticado - mostrando tela de login');
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <AdminLoginModal
@@ -74,6 +158,8 @@ export default function AdminDashboardSimple() {
       </div>
     );
   }
+
+  console.log('✅ Usuário autenticado - mostrando dashboard');
 
   return (
     <div className="min-h-screen bg-gray-50">

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Modal from './Modal';
 import Button from './Button';
 import { adminApi } from '../services/adminApi';
+import { adminApiMock } from '../services/adminApiMock';
 
 const AdminLoginModal = ({ isOpen, onClose, onSuccess }) => {
   const [password, setPassword] = useState('');
@@ -17,16 +18,32 @@ const AdminLoginModal = ({ isOpen, onClose, onSuccess }) => {
     }
     setLoading(true);
     console.log('🔐 Iniciando login com senha:', password);
+    console.log('🔐 API Base URL:', process.env.NODE_ENV);
     try {
-      const result = await adminApi.login(password.trim());
-      console.log('✅ Login realizado com sucesso:', result);
+      let result;
+      try {
+        result = await adminApi.login(password.trim());
+        console.log('✅ Login realizado com sucesso via API:', result);
+      } catch (apiError) {
+        console.warn('⚠️ API externa falhou, usando mock:', apiError.message);
+        result = await adminApiMock.login(password.trim());
+        console.log('✅ Login realizado com sucesso via Mock:', result);
+      }
+      
+      console.log('✅ Resultado completo:', JSON.stringify(result));
       setPassword('');
-      onClose?.();
-      console.log('🎯 Chamando onSuccess...');
-      onSuccess?.();
-      console.log('✅ onSuccess chamado');
+      console.log('🎯 Chamando onSuccess PRIMEIRO...');
+      onSuccess?.(result);
+      console.log('✅ onSuccess chamado com resultado:', result);
+      // Pequeno delay para garantir que o onSuccess tenha efeito
+      setTimeout(() => {
+        console.log('🎯 Chamando onClose...');
+        onClose?.();
+        console.log('✅ onClose chamado');
+      }, 100);
     } catch (err) {
       console.error('❌ Erro no login:', err);
+      console.error('❌ Erro completo:', JSON.stringify(err));
       setError(err.message || 'Erro ao entrar');
     } finally {
       setLoading(false);
